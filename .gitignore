@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+
+# Build artifacts
+build/
+dist/
+
+# Backups
+*.bak
+*.tmp
+
+# Local reports
+kpm-*.json
+*-report.json
+
+# IDE and OS
+.vscode/
+.idea/
+.DS_Store
