@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "kali-privacy-manager"
 version = "0.1.0"
-description = "Read-only privacy auditing toolkit for Kali Linux"
+description = "Privacy auditing and controlled network configuration management for Kali Linux"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"

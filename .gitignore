@@ -22,3 +22,19 @@ kpm-*.json
 .vscode/
 .idea/
 .DS_Store
+
+# Extended backups and recovery files
+*.bak-*
+*.recovery-*
+*.recovery
+*.orig
+*.rej
+
+# Generated Python metadata
+*.egg-info/
+
+# Local Whisper source copy
+/whisper/
+
+# Local backup snapshots
+/backup-before-*/

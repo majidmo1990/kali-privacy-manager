@@ -92,6 +92,7 @@ def test_network_info_has_expected_sections(monkeypatch):
         lambda: {"source": "test", "servers": []},
     )
     monkeypatch.setattr(network, "get_proxy_status", lambda: [])
+    monkeypatch.setattr(network.tor_manager, "get_tor_status", lambda: {"status": "unknown"})
 
     result = network.get_network_info()
 

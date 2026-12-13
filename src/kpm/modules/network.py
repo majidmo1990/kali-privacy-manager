@@ -5,6 +5,10 @@ import subprocess
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from . import dns_manager
+from . import tor_manager
+from . import traffic_routing
+
 
 def _run_command(args):
     """Run a read-only system command safely."""
@@ -173,10 +177,18 @@ def get_proxy_status():
     return proxies
 
 
-def get_network_info():
+def get_network_info(firewall_root=False):
+    interfaces = get_interfaces()
+
     return {
-        "interfaces": get_interfaces(),
+        "interfaces": interfaces,
         "default_routes": get_default_routes(),
         "dns": get_dns_servers(),
+        "dns_details": dns_manager.get_dns_audit([
+            item["name"] for item in interfaces
+            if item.get("name")
+        ]),
         "proxies": get_proxy_status(),
+        "tor": tor_manager.get_tor_status(),
+        "traffic_routing": traffic_routing.get_traffic_routing_info(firewall_root=firewall_root),
     }
