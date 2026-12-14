@@ -58,7 +58,7 @@ def test_tor_proxy_test_parses_verified_api_response(monkeypatch):
 def test_tor_proxy_test_does_not_verify_false_response(monkeypatch):
     class Result:
         returncode = 0
-        stdout = json.dumps({"IsTor": False, "IP": "203.0.113.5"})
+        stdout = json.dumps({"IsTor": False, "IP": "8.8.8.8"})
         stderr = ""
 
     monkeypatch.setattr(tor_manager.shutil, "which", lambda name: "/usr/bin/curl")
@@ -67,3 +67,67 @@ def test_tor_proxy_test_does_not_verify_false_response(monkeypatch):
     result = tor_manager.test_tor_proxy()
     assert result["status"] == "not_verified"
     assert result["verified"] is False
+
+
+def test_local_status_distinguishes_service_from_readiness(monkeypatch):
+    def fake_run(args, timeout=5):
+        if args[:2] == ["systemctl", "is-active"]:
+            return ("active", None)
+        if args[:3] == ["pgrep", "-a", "-x"]:
+            return ("1288 /usr/bin/tor", None)
+        if args[:2] == ["ss", "-lnt"]:
+            return ("LISTEN 0 4096 127.0.0.1:9050 0.0.0.0:*", None)
+        if args[0] == "journalctl":
+            return ("Tor: Bootstrapped 70% (loading): Loading", None)
+        return None, "unexpected"
+
+    monkeypatch.setattr(tor_manager, "_run", fake_run)
+    result = tor_manager.get_tor_status()
+
+    assert result["status"] == "active"
+    assert result["local_readiness"] == "partial"
+    assert result["local_ready"] is False
+    assert result["local_checks"]["service_active"] is True
+    assert result["local_checks"]["bootstrap_complete"] is False
+
+
+def test_tor_proxy_test_rejects_non_object_response(monkeypatch):
+    class Result:
+        returncode = 0
+        stdout = json.dumps(["unexpected"])
+        stderr = ""
+
+    monkeypatch.setattr(tor_manager.shutil, "which", lambda name: "/usr/bin/curl")
+    monkeypatch.setattr(tor_manager.subprocess, "run", lambda *a, **k: Result())
+
+    result = tor_manager.test_tor_proxy()
+    assert result["status"] == "inconclusive"
+    assert result["verified"] is False
+
+
+def test_tor_proxy_test_rejects_invalid_exit_ip(monkeypatch):
+    class Result:
+        returncode = 0
+        stdout = json.dumps({"IsTor": True, "IP": "not-an-ip"})
+        stderr = ""
+
+    monkeypatch.setattr(tor_manager.shutil, "which", lambda name: "/usr/bin/curl")
+    monkeypatch.setattr(tor_manager.subprocess, "run", lambda *a, **k: Result())
+
+    result = tor_manager.test_tor_proxy()
+    assert result["status"] == "inconclusive"
+    assert result["error"] == "invalid_exit_ip"
+
+
+def test_tor_proxy_test_rejects_incomplete_api_response(monkeypatch):
+    class Result:
+        returncode = 0
+        stdout = json.dumps({"IsTor": True})
+        stderr = ""
+
+    monkeypatch.setattr(tor_manager.shutil, "which", lambda name: "/usr/bin/curl")
+    monkeypatch.setattr(tor_manager.subprocess, "run", lambda *a, **k: Result())
+
+    result = tor_manager.test_tor_proxy()
+    assert result["status"] == "inconclusive"
+    assert result["error"] == "incomplete_api_response"

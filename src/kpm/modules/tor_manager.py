@@ -1,3 +1,4 @@
+import ipaddress
 import json
 import re
 import shutil
@@ -75,12 +76,36 @@ def get_tor_status():
             bootstrap = int(matches[-1])
 
     active = any(value == "active" for value in services.values())
+    process_detected = bool(processes)
+    listener_detected = bool(listeners)
+    bootstrap_complete = bootstrap == 100
+
+    local_checks = {
+        "service_active": active,
+        "process_detected": process_detected,
+        "socks_listener_detected": listener_detected,
+        "bootstrap_complete": bootstrap_complete,
+    }
+    local_ready = all(local_checks.values())
+
+    if local_ready:
+        readiness = "ready"
+    elif active or process_detected or listener_detected:
+        readiness = "partial"
+    elif all(value == "inactive" for value in services.values()):
+        readiness = "not_ready"
+    else:
+        readiness = "unknown"
+
     return {
         "status": "active" if active else "not_active_or_unknown",
+        "local_readiness": readiness,
+        "local_ready": local_ready,
+        "local_checks": local_checks,
         "services": services,
-        "process_detected": bool(processes),
+        "process_detected": process_detected,
         "processes": processes,
-        "socks_listener_detected": bool(listeners),
+        "socks_listener_detected": listener_detected,
         "socks_listeners": listeners,
         "bootstrap_percent": bootstrap,
         "checked_at": datetime.now(timezone.utc).isoformat(),
@@ -151,13 +176,44 @@ def test_tor_proxy():
             "error": "invalid_api_response",
         }
 
-    is_tor = payload.get("IsTor") is True
+    if not isinstance(payload, dict):
+        return {
+            "status": "inconclusive",
+            "verified": False,
+            "error": "invalid_api_response",
+        }
+
+    is_tor = payload.get("IsTor")
     exit_ip = payload.get("IP")
+
+    if not isinstance(is_tor, bool) or not isinstance(exit_ip, str):
+        return {
+            "status": "inconclusive",
+            "verified": False,
+            "error": "incomplete_api_response",
+        }
+
+    try:
+        parsed_ip = ipaddress.ip_address(exit_ip)
+    except ValueError:
+        return {
+            "status": "inconclusive",
+            "verified": False,
+            "error": "invalid_exit_ip",
+        }
+
+    if parsed_ip.version != 4 or not parsed_ip.is_global:
+        return {
+            "status": "inconclusive",
+            "verified": False,
+            "error": "invalid_exit_ip",
+        }
+
     return {
         "status": "verified" if is_tor else "not_verified",
         "verified": is_tor,
         "is_tor": is_tor,
-        "exit_ip": exit_ip if isinstance(exit_ip, str) else None,
+        "exit_ip": str(parsed_ip),
         "endpoint": "https://check.torproject.org/api/ip",
         "limitations": [
             "Only this curl request was tested through the local SOCKS proxy.",

@@ -4,7 +4,7 @@ A modular command-line toolkit for privacy auditing and controlled network confi
 
 KPM combines system and network auditing with controlled MAC and DNS management, transaction confirmation, and automatic recovery mechanisms.
 
-**Version:** 0.1.0
+**Version:** 0.1.1
 **Status:** Early development
 
 ## Features
