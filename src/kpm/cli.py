@@ -74,6 +74,83 @@ def show_system_info():
     console.print(table)
 
 
+
+def show_system_audit():
+    info = get_system_info()
+
+    show_system_info()
+
+    cpu = Table(title="CPU", border_style="green")
+    cpu.add_column("Property", style="cyan")
+    cpu.add_column("Value")
+    cpu.add_row("Model", str(info["cpu"]["model"]))
+    cpu.add_row("Logical Cores", str(info["cpu"]["logical_cores"]))
+    console.print(cpu)
+
+    memory = Table(title="Memory", border_style="green")
+    memory.add_column("Property", style="cyan")
+    memory.add_column("Value")
+    for key, label in (
+        ("total_bytes", "Total"),
+        ("used_bytes", "Used"),
+        ("available_bytes", "Available"),
+    ):
+        memory.add_row(label, f'{info["memory"][key] / (1024 ** 3):.2f} GiB')
+
+    memory_warning = info["memory"]["status"] == "warning"
+    memory.add_row("Available %", f'{info["memory"]["available_percent"]:.1f}%')
+    memory.add_row(
+        "Status",
+        "[bold red]WARNING[/bold red]" if memory_warning else "[green]OK[/green]",
+    )
+    console.print(memory)
+
+    if memory_warning:
+        console.print(
+            f'[bold red]WARNING:[/bold red] Low available memory '
+            f'({info["memory"]["available_percent"]:.1f}% available).'
+        )
+
+    storage = Table(title="Storage", border_style="green")
+    storage.add_column("Device", style="cyan")
+    storage.add_column("Mount")
+    storage.add_column("Filesystem")
+    storage.add_column("Total")
+    storage.add_column("Used")
+    storage.add_column("Free")
+    storage.add_column("Free %")
+    storage.add_column("Status")
+
+    for item in info["storage"]:
+        total = item["total_bytes"]
+        free = item["free_bytes"]
+        free_percent = item["free_percent"]
+        warning = item["status"] == "warning"
+
+        storage.add_row(
+            item["device"],
+            item["mountpoint"],
+            item["filesystem"],
+            f'{total / (1024 ** 3):.2f} GiB',
+            f'{item["used_bytes"] / (1024 ** 3):.2f} GiB',
+            f'{free / (1024 ** 3):.2f} GiB',
+            f"{free_percent:.1f}%",
+            "[bold red]WARNING[/bold red]" if warning else "[green]OK[/green]",
+        )
+    console.print(storage)
+
+    low_space = [
+        item for item in info["storage"]
+        if item["status"] == "warning"
+    ]
+    if low_space:
+        for item in low_space:
+            percent = item["free_percent"]
+            console.print(
+                f'[bold red]WARNING:[/bold red] Low disk space on '
+                f'{item["mountpoint"]} ({percent:.1f}% free).'
+            )
+
 def show_network_info(firewall_root=False):
     info = get_network_info(firewall_root=firewall_root)
 
@@ -339,7 +416,7 @@ def system(
             json.dumps(generate_system_report(), ensure_ascii=False)
         )
     else:
-        show_system_info()
+        show_system_audit()
 
 
 @app.command()
